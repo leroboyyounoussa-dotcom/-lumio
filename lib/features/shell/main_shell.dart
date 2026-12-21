@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
+import '../chat/messages_page.dart';
+import '../following/following_page.dart';
+import '../profile/profile_page.dart';
 import 'coming_soon_page.dart';
-import 'profile_page.dart';
 
 /// Coque principale : barre de navigation a 5 boutons.
 class MainShell extends StatefulWidget {
@@ -14,14 +19,36 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  Timer? _heartbeat;
+
+  @override
+  void initState() {
+    super.initState();
+    _touch();
+    _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _touch());
+  }
+
+  @override
+  void dispose() {
+    _heartbeat?.cancel();
+    super.dispose();
+  }
+
+  /// Signale que l'utilisateur est en ligne (statut "En ligne" / "Vu à").
+  Future<void> _touch() async {
+    try {
+      await Supabase.instance.client.rpc('touch_last_seen');
+    } catch (_) {}
+  }
 
   void _openPublish() {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => const Scaffold(
-        body: ComingSoonPage(
+      builder: (_) => Scaffold(
+        appBar: AppBar(),
+        body: const ComingSoonPage(
             icon: Icons.add_circle_outline,
             title: 'Publier une vidéo',
-            step: 'Étape 5'),
+            step: 'prochaine étape'),
       ),
     ));
   }
@@ -33,12 +60,12 @@ class _MainShellState extends State<MainShell> {
         index: _index,
         children: const [
           ComingSoonPage(
-              icon: Icons.home_rounded, title: 'Accueil vidéos', step: 'Étape 5'),
-          ComingSoonPage(
-              icon: Icons.chat_bubble_rounded, title: 'Messages', step: 'Étape 6'),
+              icon: Icons.home_rounded,
+              title: 'Accueil vidéos',
+              step: 'prochaine étape'),
+          MessagesPage(),
           SizedBox.shrink(),
-          ComingSoonPage(
-              icon: Icons.people_rounded, title: 'Abonnements', step: 'Étape 4'),
+          FollowingPage(),
           ProfilePage(),
         ],
       ),

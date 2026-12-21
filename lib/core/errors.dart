@@ -30,6 +30,12 @@ String friendlyError(Object e) {
     }
     return 'Erreur : ${e.message}';
   }
+  if (e is PostgrestException) {
+    if (e.code == 'P0001') return e.message;
+    if (e.code == '23505') return 'Cet identifiant est déjà utilisé.';
+    if (e.code == '42501') return 'Action non autorisée.';
+    return 'Erreur serveur : ${e.message}';
+  }
   final s = e.toString();
   if (s.contains('SocketException') || s.contains('ClientException')) {
     return 'Connexion impossible. Vérifiez votre accès Internet.';
