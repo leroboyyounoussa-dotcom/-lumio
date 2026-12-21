@@ -1,0 +1,38 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AuthFailure implements Exception {
+  final String message;
+  const AuthFailure(this.message);
+  @override
+  String toString() => message;
+}
+
+String friendlyError(Object e) {
+  if (e is AuthFailure) return e.message;
+  if (e is AuthException) {
+    final m = e.message.toLowerCase();
+    if (m.contains('invalid login')) return 'E-mail ou mot de passe incorrect.';
+    if (m.contains('not confirmed')) return 'Adresse e-mail non vérifiée.';
+    if (m.contains('already registered')) {
+      return 'Cette adresse e-mail est déjà utilisée.';
+    }
+    if (m.contains('database error')) {
+      return 'Inscription impossible : ce numéro est peut-être déjà utilisé ou les informations sont invalides.';
+    }
+    if (m.contains('rate limit') || m.contains('too many') || m.contains('seconds')) {
+      return 'Trop de tentatives. Réessayez dans quelques instants.';
+    }
+    if (m.contains('expired') || m.contains('invalid')) {
+      return 'Code invalide ou expiré.';
+    }
+    if (m.contains('password')) {
+      return 'Mot de passe refusé (8 caractères minimum).';
+    }
+    return 'Erreur : ${e.message}';
+  }
+  final s = e.toString();
+  if (s.contains('SocketException') || s.contains('ClientException')) {
+    return 'Connexion impossible. Vérifiez votre accès Internet.';
+  }
+  return 'Une erreur est survenue. Réessayez.';
+}
