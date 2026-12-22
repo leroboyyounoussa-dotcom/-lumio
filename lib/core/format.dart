@@ -52,3 +52,15 @@ String timeAgo(DateTime d) {
   if (diff.inDays < 7) return 'il y a ${diff.inDays} j';
   return '${_two(d.day)}/${_two(d.month)}/${d.year}';
 }
+
+String mmss(int seconds) {
+  final m = seconds ~/ 60;
+  final s = seconds % 60;
+  return '$m:${_two(s)}';
+}
+
+String fileSize(int bytes) {
+  if (bytes >= 1048576) return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
+  if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} Ko';
+  return '$bytes o';
+}

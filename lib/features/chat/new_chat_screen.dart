@@ -7,6 +7,7 @@ import '../friends/friends_repository.dart';
 import '../profile/profile_widgets.dart';
 import 'chat_repository.dart';
 import 'chat_screen.dart';
+import 'new_group_screen.dart';
 
 /// Choisir un ami pour demarrer une discussion.
 class NewChatScreen extends StatefulWidget {
@@ -105,6 +106,19 @@ class _NewChatScreenState extends State<NewChatScreen> {
                             hintText: 'Rechercher un ami',
                             prefixIcon: Icon(Icons.search),
                           ),
+                        ),
+                      ),
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: cs.primaryContainer,
+                          child: Icon(Icons.group_add,
+                              color: cs.onPrimaryContainer),
+                        ),
+                        title: const Text('Nouveau groupe',
+                            style: TextStyle(fontWeight: FontWeight.w700)),
+                        onTap: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                              builder: (_) => const NewGroupScreen()),
                         ),
                       ),
                       Expanded(

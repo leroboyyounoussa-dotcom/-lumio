@@ -6,3 +6,4 @@ if [ ! -d android ]; then
 fi
 rm -rf test
 python3 tool/patch_manifest.py
+python3 tool/patch_gradle.py
