@@ -6,6 +6,7 @@ import '../../core/widgets.dart';
 import '../chat/chat_repository.dart';
 import '../chat/chat_screen.dart';
 import '../friends/friends_repository.dart';
+import '../video/video_grid.dart';
 import 'profile_repository.dart';
 import 'profile_widgets.dart';
 
@@ -289,11 +290,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                       ],
-                      const SizedBox(height: 32),
-                      Center(
-                        child: Text('Les vidéos apparaîtront ici (étape suivante).',
-                            style: TextStyle(color: cs.onSurfaceVariant)),
-                      ),
+                      const SizedBox(height: 24),
+                      VideoGrid(userId: p.id),
                     ],
                   ),
       ),

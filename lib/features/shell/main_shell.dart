@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../chat/messages_page.dart';
 import '../following/following_page.dart';
 import '../profile/profile_page.dart';
-import 'coming_soon_page.dart';
+import '../video/home_page.dart';
+import '../video/publish_screen.dart';
 
 /// Coque principale : barre de navigation a 5 boutons.
 class MainShell extends StatefulWidget {
@@ -19,6 +21,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  bool _publishOpen = false;
   Timer? _heartbeat;
 
   @override
@@ -41,16 +44,17 @@ class _MainShellState extends State<MainShell> {
     } catch (_) {}
   }
 
-  void _openPublish() {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(
-        appBar: AppBar(),
-        body: const ComingSoonPage(
-            icon: Icons.add_circle_outline,
-            title: 'Publier une vidéo',
-            step: 'prochaine étape'),
-      ),
-    ));
+  Future<void> _openPublish() async {
+    setState(() => _publishOpen = true);
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const PublishScreen()),
+    );
+    if (!mounted) return;
+    setState(() {
+      _publishOpen = false;
+      if (ok == true) _index = 4;
+    });
+    if (ok == true) showInfo(context, 'Vidéo publiée !');
   }
 
   @override
@@ -58,15 +62,12 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: const [
-          ComingSoonPage(
-              icon: Icons.home_rounded,
-              title: 'Accueil vidéos',
-              step: 'prochaine étape'),
-          MessagesPage(),
-          SizedBox.shrink(),
-          FollowingPage(),
-          ProfilePage(),
+        children: [
+          HomePage(active: _index == 0 && !_publishOpen),
+          const MessagesPage(),
+          const SizedBox.shrink(),
+          const FollowingPage(),
+          const ProfilePage(),
         ],
       ),
       bottomNavigationBar: _BottomBar(

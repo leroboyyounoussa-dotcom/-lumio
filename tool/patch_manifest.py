@@ -6,7 +6,6 @@ p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
 s = p.read_text(encoding='utf-8')
 perms = [
     'android.permission.INTERNET',
-    'android.permission.CAMERA',
     'android.permission.RECORD_AUDIO',
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.READ_MEDIA_IMAGES',

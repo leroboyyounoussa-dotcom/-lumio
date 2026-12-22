@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../core/events.dart';
 import '../auth/auth_repository.dart';
+import '../video/video_grid.dart';
 import 'edit_profile_screen.dart';
 import 'profile_repository.dart';
 import 'profile_widgets.dart';
@@ -24,9 +26,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   void initState() {
     super.initState();
     _future = _repo.getProfile(_repo.myId);
+    videosChanged.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    videosChanged.removeListener(_reload);
+    super.dispose();
   }
 
   void _reload() {
+    if (!mounted) return;
     setState(() => _future = _repo.getProfile(_repo.myId));
   }
 
@@ -96,6 +106,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                             borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    VideoGrid(userId: p.id),
                   ],
                 );
               },

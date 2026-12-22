@@ -30,3 +30,25 @@ String presenceLabel(DateTime? lastSeen) {
   if (_isYesterday(lastSeen)) return 'Vu hier à ${hhmm(lastSeen)}';
   return 'Vu le ${_two(lastSeen.day)}/${_two(lastSeen.month)}';
 }
+
+/// 1200 -> 1.2k, 3400000 -> 3.4M
+String compact(int n) {
+  String s;
+  if (n >= 1000000) {
+    s = '${(n / 1000000).toStringAsFixed(n >= 10000000 ? 0 : 1)}M';
+  } else if (n >= 1000) {
+    s = '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k';
+  } else {
+    s = '$n';
+  }
+  return s.replaceFirst(RegExp(r'\.0(?=[kM])'), '');
+}
+
+String timeAgo(DateTime d) {
+  final diff = DateTime.now().difference(d);
+  if (diff.inMinutes < 1) return "à l'instant";
+  if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
+  if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
+  if (diff.inDays < 7) return 'il y a ${diff.inDays} j';
+  return '${_two(d.day)}/${_two(d.month)}/${d.year}';
+}
