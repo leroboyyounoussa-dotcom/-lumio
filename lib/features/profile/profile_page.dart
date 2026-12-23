@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/events.dart';
+import '../../core/session_info.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../auth/auth_repository.dart';
 import '../safety/blocked_users_screen.dart';
 import '../video/video_grid.dart';
@@ -140,6 +142,22 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ref.read(themeModeProvider.notifier).set(s.first),
             ),
             const SizedBox(height: 12),
+            ValueListenableBuilder<bool>(
+              valueListenable: SessionInfo.isAdmin,
+              builder: (context, isAdmin, _) => isAdmin
+                  ? ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.admin_panel_settings_outlined,
+                          color: cs.primary),
+                      title: const Text('Administration',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const AdminDashboardScreen())),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.block),

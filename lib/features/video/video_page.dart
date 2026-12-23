@@ -22,6 +22,8 @@ class VideoPage extends StatefulWidget {
   final VoidCallback onProfile;
   final VoidCallback onDelete;
   final VoidCallback onReport;
+  final bool canModerate;
+  final VoidCallback onModerate;
 
   const VideoPage({
     super.key,
@@ -37,6 +39,8 @@ class VideoPage extends StatefulWidget {
     required this.onProfile,
     required this.onDelete,
     required this.onReport,
+    required this.canModerate,
+    required this.onModerate,
   });
 
   @override
@@ -275,6 +279,8 @@ class _VideoPageState extends State<VideoPage> {
                     onSelected: (v) {
                       if (v == 'delete') {
                         widget.onDelete();
+                      } else if (v == 'moderate') {
+                        widget.onModerate();
                       } else {
                         widget.onReport();
                       }
@@ -289,6 +295,11 @@ class _VideoPageState extends State<VideoPage> {
                         const PopupMenuItem(
                           value: 'report',
                           child: Text('Signaler la vidéo'),
+                        ),
+                      if (!widget.isMine && widget.canModerate)
+                        const PopupMenuItem(
+                          value: 'moderate',
+                          child: Text('Supprimer (administrateur)'),
                         ),
                     ],
                   ),

@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'banned_screen.dart';
+
 import '../../core/push_service.dart';
+import '../../core/session_info.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../chat/messages_page.dart';
@@ -24,18 +27,23 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
   bool _publishOpen = false;
   Timer? _heartbeat;
+  Timer? _sessionTimer;
 
   @override
   void initState() {
     super.initState();
     _touch();
     PushService.init();
+    SessionInfo.load();
     _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _touch());
+    _sessionTimer =
+        Timer.periodic(const Duration(minutes: 2), (_) => SessionInfo.load());
   }
 
   @override
   void dispose() {
     _heartbeat?.cancel();
+    _sessionTimer?.cancel();
     super.dispose();
   }
 
@@ -61,6 +69,14 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: SessionInfo.banned,
+      builder: (context, banned, _) =>
+          banned ? const BannedScreen() : _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,

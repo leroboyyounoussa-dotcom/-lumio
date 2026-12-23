@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors.dart';
 import '../../core/push_service.dart';
+import '../../core/session_info.dart';
 
 class AuthRepository {
   final SupabaseClient _c = Supabase.instance.client;
@@ -66,5 +67,6 @@ class AuthRepository {
   Future<void> signOut() async {
     await PushService.removeToken();
     await _c.auth.signOut();
+    SessionInfo.reset();
   }
 }

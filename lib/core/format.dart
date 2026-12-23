@@ -64,3 +64,6 @@ String fileSize(int bytes) {
   if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} Ko';
   return '$bytes o';
 }
+
+String dateTimeLabel(DateTime d) =>
+    '${_two(d.day)}/${_two(d.month)}/${d.year} ${hhmm(d)}';

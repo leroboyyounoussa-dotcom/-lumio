@@ -8,7 +8,7 @@ fonction de notifications et la signature de l'APK.
 | Dossier / fichier | Rôle |
 |---|---|
 | `lib/` | Code de l'application (Flutter) |
-| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage), à exécuter dans l'ordre 01 → 05 |
+| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 06 |
 | `supabase/functions/send-push/` | Fonction qui envoie les notifications (Firebase) |
 | `tool/` | Réglages de compilation Android + clé de signature `lumio-debug.keystore` |
 | `.github/workflows/` | Compilation automatique de l'APK sur GitHub |
@@ -37,15 +37,27 @@ Depuis cette version, toutes les compilations sont signées avec la même clé
 Projet actuel : `aweivvscxjudpfnhkhbr` — tout est déjà en place.
 
 Pour recréer le backend sur un autre projet :
-1. SQL Editor → exécuter `01` à `05` dans l'ordre.
+1. SQL Editor → exécuter `01` à `06` dans l'ordre.
    (Dans `05`, remplacez l'URL du projet dans la fonction `tg_push`.)
 2. Authentication → Emails : modèles « Confirm sign up » et « Reset password » avec `{{ .Token }}` ; SMTP personnalisé (ex. Brevo).
 3. Authentication → Sign In / Providers → Email : « Confirm email » activé.
 4. Remplacer l'URL et la clé dans `lib/core/config.dart`.
 5. Déployer `supabase/functions/send-push` avec « Verify JWT » désactivé.
 
-### Devenir administrateur
-SQL Editor : `update public.profiles set is_admin = true where username = 'VOTRE_IDENTIFIANT';`
+### Administration
+Le compte propriétaire (`leroboyyounoussa@gmail.com`) est administrateur. Dans l'application :
+**Profil → Administration** (visible uniquement pour un administrateur) :
+- **Statistiques** : utilisateurs, activité sur 24 h, vidéos, messages, graphique des inscriptions.
+- **Signalements** : liste (en attente / traités), contenu signalé, suppression, suspension de l'auteur, « examiné » ou « ignoré ».
+- **Utilisateurs** : recherche (nom, identifiant, e-mail, téléphone), fiche, suspension / réactivation, suppression définitive.
+- **Journal d'activité** : chaque action d'administration est enregistrée.
+- Dans le fil vidéo, le menu ⋮ d'une vidéo d'un autre propose « Supprimer (administrateur) ».
+
+Tout est contrôlé **côté serveur** : même avec une application modifiée, un compte non administrateur est refusé.
+Un compte suspendu voit « Compte suspendu » et ne peut plus rien publier ni envoyer.
+
+Donner ou retirer le rôle (seule méthode, volontairement hors de l'application) — SQL Editor :
+`update public.profiles set is_admin = true where username = 'IDENTIFIANT';` (`false` pour retirer).
 
 ## Notifications quand l'application est fermée (facultatif)
 
@@ -77,8 +89,8 @@ paramètres de discussion (sourdine, blocage, signalement) · vidéos plein écr
 thème clair / sombre.
 
 ## Pas encore fait
-Écran de liste des notifications dans l'application · tableau de bord administrateur ·
-appels audio/vidéo · clé de publication Play Store.
+Écran de liste des notifications dans l'application · appels audio/vidéo ·
+clé de publication Play Store.
 
 ## Dépannage
 - **La compilation échoue** : ouvrez l'étape en rouge, copiez les lignes `error •` ou « What went wrong ».
