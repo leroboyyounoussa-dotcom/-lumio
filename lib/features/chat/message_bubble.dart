@@ -8,7 +8,26 @@ import '../../core/widgets.dart';
 import 'chat_repository.dart';
 import 'media_viewers.dart';
 
-/// Bulle de message : texte, photo, video, vocal, document ou autocollant.
+/// Texte court decrivant un message (liste, reponse citee, notification).
+String messagePreview(Map<String, dynamic> m) {
+  if (m['deleted_at'] != null) return 'Message supprimé';
+  switch (m['type']) {
+    case 'image':
+      return '📷 Photo';
+    case 'video':
+      return '🎥 Vidéo';
+    case 'audio':
+      return '🎤 Message vocal';
+    case 'document':
+      return '📄 ${(m['file_name'] as String?) ?? 'Document'}';
+    case 'sticker':
+      return 'Autocollant';
+    default:
+      return (m['content'] as String?) ?? '';
+  }
+}
+
+/// Bulle de message. Glisser vers la droite pour repondre.
 class MessageBubble extends StatelessWidget {
   final Map<String, dynamic> message;
   final bool mine;
@@ -16,7 +35,10 @@ class MessageBubble extends StatelessWidget {
   final bool showTicks;
   final bool read;
   final String? senderName;
+  final Map<String, dynamic>? replied;
+  final String? repliedName;
   final ChatRepository repo;
+  final VoidCallback onReply;
   final VoidCallback onLongPress;
 
   const MessageBubble({
@@ -27,7 +49,10 @@ class MessageBubble extends StatelessWidget {
     required this.showTicks,
     required this.read,
     required this.senderName,
+    required this.replied,
+    required this.repliedName,
     required this.repo,
+    required this.onReply,
     required this.onLongPress,
   });
 
@@ -43,7 +68,7 @@ class MessageBubble extends StatelessWidget {
         : (mine ? cs.primaryContainer : cs.surfaceContainerHighest);
     final fg = mine ? cs.onPrimaryContainer : cs.onSurface;
 
-    return Align(
+    final bubble = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onLongPress: onLongPress,
@@ -72,7 +97,8 @@ class MessageBubble extends StatelessWidget {
               children: [
                 if (senderName != null && !mine)
                   Padding(
-                    padding: EdgeInsets.fromLTRB(media ? 8 : 0, media ? 4 : 0, 0, 4),
+                    padding:
+                        EdgeInsets.fromLTRB(media ? 8 : 0, media ? 4 : 0, 0, 4),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(senderName!,
@@ -82,9 +108,18 @@ class MessageBubble extends StatelessWidget {
                               color: cs.primary)),
                     ),
                   ),
+                if (replied != null && !deleted)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _Quote(
+                      name: repliedName ?? '',
+                      text: messagePreview(replied!),
+                    ),
+                  ),
                 _content(context, type, fg),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(media ? 6 : 0, 2, media ? 6 : 0, media ? 2 : 0),
+                  padding: EdgeInsets.fromLTRB(
+                      media ? 6 : 0, 2, media ? 6 : 0, media ? 2 : 0),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -111,6 +146,24 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return Dismissible(
+      key: ValueKey('msg-${message['id']}'),
+      direction: DismissDirection.startToEnd,
+      dismissThresholds: const {DismissDirection.startToEnd: 0.2},
+      confirmDismiss: (_) async {
+        onReply();
+        return false;
+      },
+      background: Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Icon(Icons.reply, color: cs.primary),
+        ),
+      ),
+      child: bubble,
     );
   }
 
@@ -153,6 +206,19 @@ class MessageBubble extends StatelessWidget {
                 repo: repo,
                 color: fg);
       case 'sticker':
+        if (path != null && path.startsWith('http')) {
+          return Image.network(
+            path,
+            width: 150,
+            height: 150,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox(
+              width: 150,
+              height: 150,
+              child: Icon(Icons.broken_image_outlined),
+            ),
+          );
+        }
         return Text((message['content'] as String?) ?? '🙂',
             style: const TextStyle(fontSize: 56));
       default:
@@ -162,6 +228,43 @@ class MessageBubble extends StatelessWidget {
               style: TextStyle(color: fg, fontSize: 15.5)),
         );
     }
+  }
+}
+
+/// Citation du message auquel on repond.
+class _Quote extends StatelessWidget {
+  final String name;
+  final String text;
+  const _Quote({required this.name, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border(left: BorderSide(color: cs.primary, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (name.isNotEmpty)
+            Text(name,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: cs.primary)),
+          Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13)),
+        ],
+      ),
+    );
   }
 }
 
@@ -293,7 +396,7 @@ class _DocContent extends StatelessWidget {
       final url = await repo.signedUrl(path);
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (e) {
-      if (context.mounted) showError(context, 'Impossible d\'ouvrir ce fichier.');
+      if (context.mounted) showError(context, "Impossible d'ouvrir ce fichier.");
     }
   }
 
@@ -405,8 +508,10 @@ class _VoiceBubbleState extends State<VoiceBubble> {
   @override
   Widget build(BuildContext context) {
     final total = _c?.value.duration.inMilliseconds ?? widget.seconds * 1000;
-    final progress = total > 0 ? (_pos.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
-    final shown = _playing || _pos > Duration.zero ? _pos.inSeconds : widget.seconds;
+    final progress =
+        total > 0 ? (_pos.inMilliseconds / total).clamp(0.0, 1.0) : 0.0;
+    final shown =
+        _playing || _pos > Duration.zero ? _pos.inSeconds : widget.seconds;
     return SizedBox(
       width: 220,
       child: Row(
@@ -423,7 +528,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
               : IconButton(
                   onPressed: _toggle,
                   icon: Icon(
-                      _playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                      _playing
+                          ? Icons.pause_circle_filled
+                          : Icons.play_circle_fill,
                       size: 36,
                       color: widget.color),
                 ),

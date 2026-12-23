@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../profile/profile_repository.dart';
 import '../profile/user_profile_screen.dart';
+import '../safety/report_sheet.dart';
 import 'comments_sheet.dart';
 import 'video_page.dart';
 import 'video_repository.dart';
@@ -263,6 +264,8 @@ class _VideoFeedViewState extends State<VideoFeedView> {
           onShare: () => _share(v.id),
           onProfile: () => _openProfile(v.userId),
           onDelete: () => _delete(v.id),
+          onReport: () => showReportSheet(context,
+              targetType: 'video', targetId: v.id),
         );
       },
     );

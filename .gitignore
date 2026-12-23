@@ -17,3 +17,4 @@ key.properties
 .vscode/
 *.iml
 .DS_Store
+!tool/lumio-debug.keystore

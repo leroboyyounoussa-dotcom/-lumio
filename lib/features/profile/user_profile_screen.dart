@@ -6,6 +6,8 @@ import '../../core/widgets.dart';
 import '../chat/chat_repository.dart';
 import '../chat/chat_screen.dart';
 import '../friends/friends_repository.dart';
+import '../safety/report_sheet.dart';
+import '../safety/safety_repository.dart';
 import '../video/video_grid.dart';
 import 'profile_repository.dart';
 import 'profile_widgets.dart';
@@ -23,8 +25,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final _repo = ProfileRepository();
   final _friends = FriendsRepository();
   final _chat = ChatRepository();
+  final _safety = SafetyRepository();
   Profile? _profile;
   bool _following = false;
+  bool _blocked = false;
   FriendInfo _friend = const FriendInfo(FriendStatus.none, null);
   bool _loading = true;
   bool _busy = false;
@@ -44,11 +48,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final fr = _isMe
         ? const FriendInfo(FriendStatus.none, null)
         : await _friends.status(widget.userId);
+    final b = _isMe ? false : await _safety.isBlocked(widget.userId);
     if (!mounted) return;
     setState(() {
       _profile = p;
       _following = f;
       _friend = fr;
+      _blocked = b;
     });
   }
 
@@ -147,6 +153,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  Future<void> _onMenu(String value) async {
+    if (value == 'report') {
+      await showReportSheet(context,
+          targetType: 'user', targetId: widget.userId);
+      return;
+    }
+    if (_blocked) {
+      await _run(() async {
+        await _safety.unblock(widget.userId);
+        if (mounted) showInfo(context, 'Utilisateur débloqué.');
+      });
+      return;
+    }
+    final name = _profile?.fullName ?? 'cet utilisateur';
+    final ok = await _confirm(
+      'Bloquer $name ?',
+      'Cette personne ne pourra plus vous écrire ni vous envoyer de demande. '
+          'Vous ne serez plus amis ni abonnés.',
+      'Bloquer',
+    );
+    if (!ok) return;
+    await _run(() async {
+      await _safety.block(widget.userId);
+      if (mounted) showInfo(context, 'Utilisateur bloqué.');
+    });
+  }
+
   Widget _friendButton(Profile p) {
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
@@ -202,7 +235,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final outlinedShape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return Scaffold(
-      appBar: AppBar(title: Text(p != null ? '@${p.username}' : 'Profil')),
+      appBar: AppBar(
+        title: Text(p != null ? '@${p.username}' : 'Profil'),
+        actions: [
+          if (!_isMe && p != null)
+            PopupMenuButton<String>(
+              onSelected: _onMenu,
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'report', child: Text('Signaler')),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Text(_blocked ? 'Débloquer' : 'Bloquer'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -242,7 +290,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       const SizedBox(height: 18),
                       StatsRow(profile: p),
                       const SizedBox(height: 20),
-                      if (!_isMe) ...[
+                      if (!_isMe && _blocked) ...[
+                        Text('Vous avez bloqué cet utilisateur.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: _busy ? null : () => _onMenu('block'),
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(50),
+                              shape: outlinedShape),
+                          child: const Text('Débloquer'),
+                        ),
+                      ] else if (!_isMe) ...[
                         Row(
                           children: [
                             Expanded(

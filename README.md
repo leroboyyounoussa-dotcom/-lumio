@@ -1,28 +1,86 @@
-# Lumio
+# Lumio — messagerie + vidéos (Flutter + Supabase)
 
-Reseau social de messagerie et de videos (Flutter + Supabase).
+Ce zip contient TOUT ce qu'il faut : l'application, la base de données, la
+fonction de notifications et la signature de l'APK.
 
-## Mettre le projet sur GitHub
+## Contenu
 
-1. Sur github.com : New repository, nom `lumio`, sans README.
-2. Dans le dossier du projet :
+| Dossier / fichier | Rôle |
+|---|---|
+| `lib/` | Code de l'application (Flutter) |
+| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage), à exécuter dans l'ordre 01 → 05 |
+| `supabase/functions/send-push/` | Fonction qui envoie les notifications (Firebase) |
+| `tool/` | Réglages de compilation Android + clé de signature `lumio-debug.keystore` |
+| `.github/workflows/` | Compilation automatique de l'APK sur GitHub |
 
-```bash
-git init
-git add .
-git commit -m "Etape 1 : base, theme, authentification"
-git branch -M main
-git remote add origin https://github.com/VOTRE_NOM/lumio.git
-git push -u origin main
-```
+## Mettre à jour l'application (depuis un téléphone)
 
-## Obtenir l'APK
+1. GitHub → votre dépôt → **Add file → Upload files** → envoyez ce `lumio.zip` → **Commit changes**.
+2. **Actions → Unzip project → Run workflow** (attendre la coche verte).
+3. **Actions → Build APK → Run workflow** (attendre la coche verte, ~5 min).
+4. Ouvrez l'exécution terminée → **Artifacts → lumio-apk** → installez `app-release.apk`.
 
-Onglet **Actions** du depot -> workflow **Build APK** -> dernier run -> **Artifacts** -> `lumio-apk`.
-Le fichier `app-release.apk` s'installe sur un telephone Android (autoriser les sources inconnues).
+> **Important :** gardez le dépôt GitHub en **Privé** (Settings → General → Danger Zone → Change visibility),
+> car il contient la clé de signature.
 
-## Reglages Supabase requis (Dashboard)
+### Signature fixe
+Depuis cette version, toutes les compilations sont signées avec la même clé
+(`tool/lumio-debug.keystore`). Conséquences :
+- **Une seule fois** : désinstallez l'ancienne version avant d'installer celle-ci (clé différente).
+- Ensuite, chaque nouvelle version s'installe **par-dessus** l'ancienne, sans rien perdre.
+- Cette clé est de type « debug » (mot de passe `android`) : parfaite pour installer vos APK,
+  mais pas pour publier sur le Play Store (il faudra alors une clé de publication à part).
+- Empreinte SHA-1 : `9E:CB:34:68:F9:95:09:09:83:84:E9:87:7D:3A:1D:A3:72:57:7B:8B`
 
-Authentication -> Emails (templates) :
-- **Confirm signup** : afficher `{{ .Token }}` (code a 6 chiffres) au lieu du lien.
-- **Reset password** : idem avec `{{ .Token }}`.
+## Supabase (backend)
+
+Projet actuel : `aweivvscxjudpfnhkhbr` — tout est déjà en place.
+
+Pour recréer le backend sur un autre projet :
+1. SQL Editor → exécuter `01` à `05` dans l'ordre.
+   (Dans `05`, remplacez l'URL du projet dans la fonction `tg_push`.)
+2. Authentication → Emails : modèles « Confirm sign up » et « Reset password » avec `{{ .Token }}` ; SMTP personnalisé (ex. Brevo).
+3. Authentication → Sign In / Providers → Email : « Confirm email » activé.
+4. Remplacer l'URL et la clé dans `lib/core/config.dart`.
+5. Déployer `supabase/functions/send-push` avec « Verify JWT » désactivé.
+
+### Devenir administrateur
+SQL Editor : `update public.profiles set is_admin = true where username = 'VOTRE_IDENTIFIANT';`
+
+## Notifications quand l'application est fermée (facultatif)
+
+Sans cette étape, tout marche, mais sans notification d'arrière-plan.
+
+1. https://console.firebase.google.com → **Ajouter un projet**.
+2. Dans le projet → **Ajouter une application Android** → nom du package : `com.lumio.app`
+   (SHA-1 : celui ci-dessus). Téléchargez `google-services.json`.
+3. Ouvrez ce fichier et copiez 4 valeurs dans `lib/core/firebase_config.dart` :
+   - `current_key` → `apiKey`
+   - `mobilesdk_app_id` → `appId`
+   - `project_number` → `messagingSenderId`
+   - `project_id` → `projectId`
+4. Firebase → ⚙ Paramètres du projet → **Comptes de service** → **Générer une nouvelle clé privée** (fichier JSON).
+5. Supabase → Edge Functions → **Secrets** → créer `FCM_SERVICE_ACCOUNT` avec le **contenu complet** de ce JSON.
+   (Ce fichier est secret : ne le mettez jamais dans GitHub.)
+6. Recompilez l'application. Au premier lancement, acceptez les notifications.
+
+Les notifications couvrent : messages (sauf discussions en sourdine ou bloquées), likes,
+commentaires, réponses, nouveaux abonnés, demandes d'amis, nouvelles vidéos des créateurs suivis.
+
+## Fonctions de l'application
+
+Inscription par code e-mail · connexion / récupération de compte · profils · abonnements ·
+amis · messagerie (texte, photos, vidéos, vocaux, documents, réponses par glissement,
+emojis, autocollants personnels, groupes, accusés de lecture, en ligne / vu à) ·
+paramètres de discussion (sourdine, blocage, signalement) · vidéos plein écran
+(publier, likes, commentaires, partage, hashtags, couverture) · signalement et blocage ·
+thème clair / sombre.
+
+## Pas encore fait
+Écran de liste des notifications dans l'application · tableau de bord administrateur ·
+appels audio/vidéo · clé de publication Play Store.
+
+## Dépannage
+- **La compilation échoue** : ouvrez l'étape en rouge, copiez les lignes `error •` ou « What went wrong ».
+- **« Action non autorisée »** : un droit manque côté Supabase ; il se corrige par une ligne SQL `grant`.
+- **L'e-mail de vérification n'arrive pas** : regardez les spams ; vérifiez Brevo → Transactionnel → Logs.

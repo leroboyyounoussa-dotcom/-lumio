@@ -21,6 +21,7 @@ class VideoPage extends StatefulWidget {
   final VoidCallback onShare;
   final VoidCallback onProfile;
   final VoidCallback onDelete;
+  final VoidCallback onReport;
 
   const VideoPage({
     super.key,
@@ -35,6 +36,7 @@ class VideoPage extends StatefulWidget {
     required this.onShare,
     required this.onProfile,
     required this.onDelete,
+    required this.onReport,
   });
 
   @override
@@ -267,18 +269,29 @@ class _VideoPageState extends State<VideoPage> {
                     label: compact(v.shares),
                     onTap: widget.onShare,
                   ),
-                  if (widget.isMine)
-                    PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert,
-                          color: Colors.white, size: 30, shadows: _shadow),
-                      onSelected: (_) => widget.onDelete(),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert,
+                        color: Colors.white, size: 30, shadows: _shadow),
+                    onSelected: (v) {
+                      if (v == 'delete') {
+                        widget.onDelete();
+                      } else {
+                        widget.onReport();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (widget.isMine)
+                        const PopupMenuItem(
                           value: 'delete',
                           child: Text('Supprimer la vidéo'),
+                        )
+                      else
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Text('Signaler la vidéo'),
                         ),
-                      ],
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),

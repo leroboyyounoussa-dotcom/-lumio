@@ -4,6 +4,7 @@ import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../profile/profile_widgets.dart';
+import '../safety/report_sheet.dart';
 import 'video_repository.dart';
 
 class CommentsSheet extends StatefulWidget {
@@ -92,6 +93,19 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   Widget _tile(Map<String, dynamic> c,
+      {required bool reply, required String parentId}) {
+    final mine = c['user_id'] == _repo.myId;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: mine
+          ? null
+          : () => showReportSheet(context,
+              targetType: 'comment', targetId: c['id'] as String),
+      child: _tileBody(c, reply: reply, parentId: parentId),
+    );
+  }
+
+  Widget _tileBody(Map<String, dynamic> c,
       {required bool reply, required String parentId}) {
     final cs = Theme.of(context).colorScheme;
     final p = (c['profiles'] as Map?) ?? const {};

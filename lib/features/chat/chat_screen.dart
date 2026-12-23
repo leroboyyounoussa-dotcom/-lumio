@@ -14,7 +14,9 @@ import '../../core/widgets.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_widgets.dart';
 import '../profile/user_profile_screen.dart';
+import '../safety/report_sheet.dart';
 import 'chat_repository.dart';
+import 'chat_settings_screen.dart';
 import 'emoji_panel.dart';
 import 'group_info_screen.dart';
 import 'message_bubble.dart';
@@ -43,6 +45,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _repo = ChatRepository();
   final _profiles = ProfileRepository();
   final _input = TextEditingController();
+  final _focus = FocusNode();
   final _rec = AudioRecorder();
   final _picker = ImagePicker();
   late final Stream<List<Map<String, dynamic>>> _messages;
@@ -52,6 +55,7 @@ class _ChatScreenState extends State<ChatScreen> {
   DateTime? _otherLastSeen;
   String? _lastMarkedId;
   Map<String, Profile> _people = {};
+  Map<String, dynamic>? _replyTo;
   bool _showEmoji = false;
   bool _recording = false;
   int _recSec = 0;
@@ -77,6 +81,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _presenceTimer?.cancel();
     _recTimer?.cancel();
     _input.dispose();
+    _focus.dispose();
     _rec.dispose();
     super.dispose();
   }
@@ -103,15 +108,69 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {}
   }
 
+  // --- reponse ----------------------------------------------------------
+
+  String _nameOf(Map<String, dynamic> m) {
+    if (m['sender_id'] == _repo.myId) return 'Vous';
+    if (widget.isGroup) return _people[m['sender_id']]?.fullName ?? 'Membre';
+    return widget.title;
+  }
+
+  void _startReply(Map<String, dynamic> m) {
+    if (m['deleted_at'] != null) return;
+    setState(() => _replyTo = m);
+    _focus.requestFocus();
+  }
+
+  String? get _replyId => _replyTo?['id'] as String?;
+
+  Widget _replyBanner() {
+    final m = _replyTo;
+    if (m == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border(left: BorderSide(color: cs.primary, width: 4)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Réponse à ${_nameOf(m)}',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: cs.primary)),
+                Text(messagePreview(m),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close, size: 20),
+            onPressed: () => setState(() => _replyTo = null),
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- envoi ------------------------------------------------------------
 
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty) return;
+    final reply = _replyId;
     _input.clear();
-    setState(() {});
+    setState(() => _replyTo = null);
     try {
-      await _repo.sendText(widget.conversationId, text);
+      await _repo.sendText(widget.conversationId, text, replyTo: reply);
     } catch (e) {
       if (!mounted) return;
       _input.text = text;
@@ -121,8 +180,20 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendSticker(String s) async {
+    final reply = _replyId;
+    setState(() => _replyTo = null);
     try {
-      await _repo.sendSticker(widget.conversationId, s);
+      await _repo.sendSticker(widget.conversationId, s, replyTo: reply);
+    } catch (e) {
+      if (mounted) showError(context, friendlyError(e));
+    }
+  }
+
+  Future<void> _sendStickerImage(String url) async {
+    final reply = _replyId;
+    setState(() => _replyTo = null);
+    try {
+      await _repo.sendStickerImage(widget.conversationId, url, replyTo: reply);
     } catch (e) {
       if (mounted) showError(context, friendlyError(e));
     }
@@ -130,7 +201,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendFile(File file, String type, String name,
       {int? seconds}) async {
-    setState(() => _uploading++);
+    final reply = _replyId;
+    setState(() {
+      _uploading++;
+      _replyTo = null;
+    });
     try {
       await _repo.sendFile(
         conversationId: widget.conversationId,
@@ -138,6 +213,7 @@ class _ChatScreenState extends State<ChatScreen> {
         type: type,
         fileName: name,
         durationSeconds: seconds,
+        replyTo: reply,
       );
     } catch (e) {
       if (mounted) showError(context, friendlyError(e));
@@ -339,8 +415,47 @@ class _ChatScreenState extends State<ChatScreen> {
     return null;
   }
 
+  Future<void> _messageMenu(Map<String, dynamic> m) async {
+    if (m['deleted_at'] != null) return;
+    final mine = m['sender_id'] == _repo.myId;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.reply),
+              title: const Text('Répondre'),
+              onTap: () => Navigator.pop(ctx, 'reply'),
+            ),
+            if (mine)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Supprimer pour tous'),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+            if (!mine)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Signaler'),
+                onTap: () => Navigator.pop(ctx, 'report'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'reply') {
+      _startReply(m);
+    } else if (action == 'delete') {
+      await _confirmDelete(m);
+    } else if (action == 'report') {
+      await showReportSheet(context,
+          targetType: 'message', targetId: m['id'] as String);
+    }
+  }
+
   Future<void> _confirmDelete(Map<String, dynamic> m) async {
-    if (m['sender_id'] != _repo.myId || m['deleted_at'] != null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -383,6 +498,24 @@ class _ChatScreenState extends State<ChatScreen> {
       await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => UserProfileScreen(userId: widget.otherUserId!),
       ));
+    }
+  }
+
+  Future<void> _openSettings() async {
+    final close = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => ChatSettingsScreen(
+        conversationId: widget.conversationId,
+        title: widget.title,
+        avatarUrl: widget.avatarUrl,
+        otherUserId: widget.otherUserId,
+        isGroup: widget.isGroup,
+      ),
+    ));
+    if (!mounted) return;
+    if (close == true) {
+      Navigator.of(context).pop();
+    } else if (widget.isGroup) {
+      _loadPeople();
     }
   }
 
@@ -435,6 +568,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: TextField(
               controller: _input,
+              focusNode: _focus,
               minLines: 1,
               maxLines: 5,
               maxLength: 4000,
@@ -510,6 +644,13 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Paramètres',
+            icon: const Icon(Icons.more_vert),
+            onPressed: _openSettings,
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -539,6 +680,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               style: TextStyle(color: cs.onSurfaceVariant)),
                         );
                       }
+                      final byId = {
+                        for (final m in msgs) m['id'] as String: m,
+                      };
                       return ListView.builder(
                         reverse: true,
                         padding: const EdgeInsets.symmetric(
@@ -559,6 +703,8 @@ class _ChatScreenState extends State<ChatScreen> {
                           final read = otherRead != null &&
                               !DateTime.parse(m['created_at'] as String)
                                   .isAfter(otherRead);
+                          final replyId = m['reply_to'] as String?;
+                          final replied = replyId == null ? null : byId[replyId];
                           return Column(
                             children: [
                               if (showDate) _DayChip(dayLabel(created)),
@@ -571,8 +717,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                 senderName: widget.isGroup
                                     ? _people[m['sender_id']]?.fullName
                                     : null,
+                                replied: replied,
+                                repliedName:
+                                    replied == null ? null : _nameOf(replied),
                                 repo: _repo,
-                                onLongPress: () => _confirmDelete(m),
+                                onReply: () => _startReply(m),
+                                onLongPress: () => _messageMenu(m),
                               ),
                             ],
                           );
@@ -584,9 +734,14 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
             if (_uploading > 0) const LinearProgressIndicator(minHeight: 2),
+            _replyBanner(),
             _inputArea(),
             if (_showEmoji)
-              EmojiPanel(onEmoji: _insertEmoji, onSticker: _sendSticker),
+              EmojiPanel(
+                onEmoji: _insertEmoji,
+                onSticker: _sendSticker,
+                onStickerImage: _sendStickerImage,
+              ),
           ],
         ),
       ),

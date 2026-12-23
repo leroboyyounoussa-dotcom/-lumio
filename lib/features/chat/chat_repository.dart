@@ -33,21 +33,38 @@ class ChatRepository {
     return res as String;
   }
 
-  Future<void> sendText(String conversationId, String text) async {
+  Future<void> sendText(String conversationId, String text,
+      {String? replyTo}) async {
     await _c.from('messages').insert({
       'conversation_id': conversationId,
       'sender_id': myId,
       'type': 'text',
       'content': text.trim(),
+      'reply_to': replyTo,
     });
   }
 
-  Future<void> sendSticker(String conversationId, String emoji) async {
+  /// Autocollant emoji.
+  Future<void> sendSticker(String conversationId, String emoji,
+      {String? replyTo}) async {
     await _c.from('messages').insert({
       'conversation_id': conversationId,
       'sender_id': myId,
       'type': 'sticker',
       'content': emoji,
+      'reply_to': replyTo,
+    });
+  }
+
+  /// Autocollant image (cree par l'utilisateur).
+  Future<void> sendStickerImage(String conversationId, String url,
+      {String? replyTo}) async {
+    await _c.from('messages').insert({
+      'conversation_id': conversationId,
+      'sender_id': myId,
+      'type': 'sticker',
+      'media_url': url,
+      'reply_to': replyTo,
     });
   }
 
@@ -89,6 +106,7 @@ class ChatRepository {
     required String type,
     required String fileName,
     int? durationSeconds,
+    String? replyTo,
   }) async {
     final size = await file.length();
     if (size > maxBytes) {
@@ -108,6 +126,7 @@ class ChatRepository {
         'file_name': fileName,
         'file_size': size,
         'duration_seconds': durationSeconds,
+        'reply_to': replyTo,
       });
     } catch (e) {
       try {
@@ -158,6 +177,26 @@ class ChatRepository {
   Future<void> markRead(String conversationId) async {
     await _c.rpc('mark_conversation_read',
         params: {'p_conversation': conversationId});
+  }
+
+  // --- parametres de la discussion --------------------------------------
+
+  Future<bool> isMuted(String conversationId) async {
+    final row = await _c
+        .from('conversation_members')
+        .select('muted')
+        .eq('conversation_id', conversationId)
+        .eq('user_id', myId)
+        .maybeSingle();
+    return (row?['muted'] as bool?) ?? false;
+  }
+
+  Future<void> setMuted(String conversationId, bool muted) async {
+    await _c
+        .from('conversation_members')
+        .update({'muted': muted})
+        .eq('conversation_id', conversationId)
+        .eq('user_id', myId);
   }
 
   // --- groupes ---------------------------------------------------------

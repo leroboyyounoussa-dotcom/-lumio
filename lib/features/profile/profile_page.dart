@@ -5,6 +5,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/events.dart';
 import '../auth/auth_repository.dart';
+import '../safety/blocked_users_screen.dart';
 import '../video/video_grid.dart';
 import 'edit_profile_screen.dart';
 import 'profile_repository.dart';
@@ -138,7 +139,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               onSelectionChanged: (s) =>
                   ref.read(themeModeProvider.notifier).set(s.first),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.block),
+              title: const Text('Utilisateurs bloqués'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const BlockedUsersScreen())),
+            ),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => AuthRepository().signOut(),
               icon: const Icon(Icons.logout),

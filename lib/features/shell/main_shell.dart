@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/push_service.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../chat/messages_page.dart';
@@ -28,6 +29,7 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _touch();
+    PushService.init();
     _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _touch());
   }
 
