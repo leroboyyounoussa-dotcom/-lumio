@@ -5,6 +5,7 @@ import '../../core/errors.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../friends/friend_requests_screen.dart';
+import '../notifications/notification_bell.dart';
 import '../friends/friends_repository.dart';
 import '../profile/profile_widgets.dart';
 import 'chat_repository.dart';
@@ -100,6 +101,7 @@ class _MessagesPageState extends State<MessagesPage> {
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800)),
                 ),
+                const NotificationBell(),
                 IconButton(
                   tooltip: "Demandes d'amis",
                   onPressed: () => _push(const FriendRequestsScreen()),

@@ -8,7 +8,7 @@ fonction de notifications et la signature de l'APK.
 | Dossier / fichier | Rôle |
 |---|---|
 | `lib/` | Code de l'application (Flutter) |
-| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 06 |
+| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 07 |
 | `supabase/functions/send-push/` | Fonction qui envoie les notifications (Firebase) |
 | `tool/` | Réglages de compilation Android + clé de signature `lumio-debug.keystore` |
 | `.github/workflows/` | Compilation automatique de l'APK sur GitHub |
@@ -37,7 +37,7 @@ Depuis cette version, toutes les compilations sont signées avec la même clé
 Projet actuel : `aweivvscxjudpfnhkhbr` — tout est déjà en place.
 
 Pour recréer le backend sur un autre projet :
-1. SQL Editor → exécuter `01` à `06` dans l'ordre.
+1. SQL Editor → exécuter `01` à `07` dans l'ordre.
    (Dans `05`, remplacez l'URL du projet dans la fonction `tg_push`.)
 2. Authentication → Emails : modèles « Confirm sign up » et « Reset password » avec `{{ .Token }}` ; SMTP personnalisé (ex. Brevo).
 3. Authentication → Sign In / Providers → Email : « Confirm email » activé.
@@ -86,10 +86,10 @@ amis · messagerie (texte, photos, vidéos, vocaux, documents, réponses par gli
 emojis, autocollants personnels, groupes, accusés de lecture, en ligne / vu à) ·
 paramètres de discussion (sourdine, blocage, signalement) · vidéos plein écran
 (publier, likes, commentaires, partage, hashtags, couverture) · signalement et blocage ·
-thème clair / sombre.
+écran des notifications (cloche dans l'onglet Messages, badge en direct) · thème clair / sombre.
 
 ## Pas encore fait
-Écran de liste des notifications dans l'application · appels audio/vidéo ·
+Appels audio/vidéo ·
 clé de publication Play Store.
 
 ## Dépannage
