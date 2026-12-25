@@ -32,7 +32,7 @@ for name in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
         if 'proguard-rules.pro' not in s:
             s = re.sub(
                 r'(signingConfig\s+signingConfigs\.debug)',
-                r"\1\n            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'",
+                r"\1\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
                 s, count=1)
     if s != orig:
         p.write_text(s, encoding='utf-8')
