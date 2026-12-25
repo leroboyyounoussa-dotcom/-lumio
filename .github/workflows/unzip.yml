@@ -1,20 +1,89 @@
-name: Unzip project
-on: workflow_dispatch
+
+name: Extraire les archives ZIP
+
+on:
+  push:
+    paths:
+      - '**.zip'
+  workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   unzip:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          unzip -o lumio.zip -d /tmp/x
-          rm -rf /tmp/x/lumio/.github
-          cp -r /tmp/x/lumio/. .
-          rm lumio.zip
-      - run: |
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Extraire les archives ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=( *.zip )
+
+          if [ ${#archives[@]} -eq 0 ]; then
+            echo "Aucune archive ZIP trouvee."
+            exit 0
+          fi
+
+          for archive in "${archives[@]}"; do
+            temp_dir="$(mktemp -d)"
+
+            python3 - "$archive" "$temp_dir" <<'PY'
+          import pathlib
+          import stat
+          import sys
+          import zipfile
+
+          archive = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2]).resolve()
+
+          with zipfile.ZipFile(archive) as zf:
+              for member in zf.infolist():
+                  name = member.filename
+                  path = pathlib.PurePosixPath(name)
+
+                  if not name or name.startswith("/") or "\\" in name or ".." in path.parts:
+                      raise SystemExit(f"Chemin dangereux : {name}")
+
+                  mode = member.external_attr >> 16
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Lien symbolique refuse : {name}")
+
+                  target = (destination / pathlib.Path(*path.parts)).resolve()
+                  if target != destination and destination not in target.parents:
+                      raise SystemExit(f"Chemin interdit : {name}")
+
+              zf.extractall(destination)
+
+          entries = list(destination.iterdir())
+          if len(entries) == 1 and entries[0].is_dir():
+              source = entries[0]
+          else:
+              source = destination
+
+          pathlib.Path("/tmp/lumio-zip-source").write_text(str(source))
+          PY
+
+            source_dir="$(cat /tmp/lumio-zip-source)"
+            rsync -a --exclude='.git' --exclude='.github' "$source_dir/" ./
+            rm -f "$archive"
+            rm -rf "$temp_dir"
+          done
+
+      - name: Enregistrer les changements
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Ajout du projet Lumio"
-          git push
+          if git diff --cached --quiet; then
+            echo "Aucun changement."
+          else
+            git commit -m "Extraire les archives ZIP"
+            git push
+          fi
