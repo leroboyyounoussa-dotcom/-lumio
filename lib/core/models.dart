@@ -95,6 +95,8 @@ class ConversationSummary {
         return 'Autocollant';
       case 'deleted':
         return 'Message supprimé';
+      case 'call':
+        return '📞 Appel';
       default:
         return '';
     }

@@ -8,8 +8,9 @@ fonction de notifications et la signature de l'APK.
 | Dossier / fichier | Rôle |
 |---|---|
 | `lib/` | Code de l'application (Flutter) |
-| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 07 |
+| `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 08 |
 | `supabase/functions/send-push/` | Fonction qui envoie les notifications (Firebase) |
+| `supabase/functions/call-token/` | Fonction qui délivre les accès aux appels (LiveKit) |
 | `tool/` | Réglages de compilation Android + clé de signature `lumio-debug.keystore` |
 | `.github/workflows/` | Compilation automatique de l'APK sur GitHub |
 
@@ -37,12 +38,12 @@ Depuis cette version, toutes les compilations sont signées avec la même clé
 Projet actuel : `aweivvscxjudpfnhkhbr` — tout est déjà en place.
 
 Pour recréer le backend sur un autre projet :
-1. SQL Editor → exécuter `01` à `07` dans l'ordre.
+1. SQL Editor → exécuter `01` à `08` dans l'ordre.
    (Dans `05`, remplacez l'URL du projet dans la fonction `tg_push`.)
 2. Authentication → Emails : modèles « Confirm sign up » et « Reset password » avec `{{ .Token }}` ; SMTP personnalisé (ex. Brevo).
 3. Authentication → Sign In / Providers → Email : « Confirm email » activé.
 4. Remplacer l'URL et la clé dans `lib/core/config.dart`.
-5. Déployer `supabase/functions/send-push` avec « Verify JWT » désactivé.
+5. Déployer `supabase/functions/send-push` avec « Verify JWT » **désactivé**, et `supabase/functions/call-token` avec « Verify JWT » **activé**.
 
 ### Administration
 Le compte propriétaire (`leroboyyounoussa@gmail.com`) est administrateur. Dans l'application :
@@ -79,6 +80,25 @@ Sans cette étape, tout marche, mais sans notification d'arrière-plan.
 Les notifications couvrent : messages (sauf discussions en sourdine ou bloquées), likes,
 commentaires, réponses, nouveaux abonnés, demandes d'amis, nouvelles vidéos des créateurs suivis.
 
+## Appels audio et vidéo (LiveKit) — configuration requise
+
+L'application est prête, mais les appels ne marchent qu'une fois LiveKit configuré
+(sinon un message « Les appels ne sont pas encore configurés » s'affiche, sans déranger l'autre personne).
+
+1. https://livekit.io → créer un compte → **Cloud** → créer un projet (offre gratuite, quotas à vérifier sur leur site).
+2. Dans le projet : notez l'adresse **WebSocket** (`wss://xxxx.livekit.cloud`), puis **Settings → Keys → Create key** :
+   notez la **clé API** et le **secret**.
+3. Supabase → Edge Functions → **Secrets** → créer 3 secrets :
+   `LIVEKIT_URL` (l'adresse wss://…), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+   (Le secret ne doit jamais être mis dans GitHub ni partagé.)
+4. Aucune recompilation n'est nécessaire.
+
+Fonctionnement : le bouton 📞 / 📹 de la discussion appelle un ami. Le téléphone de l'autre sonne
+**tant que l'application est ouverte** (temps réel). Chaque appel laisse une ligne dans la discussion
+(durée, manqué, refusé). Appels privés uniquement (pas d'appel de groupe).
+Limites actuelles : pas de sonnerie quand l'application est fermée ; l'appel peut se couper si Android
+met l'application en veille écran verrouillé.
+
 ## Fonctions de l'application
 
 Inscription par code e-mail · connexion / récupération de compte · profils · abonnements ·
@@ -86,10 +106,10 @@ amis · messagerie (texte, photos, vidéos, vocaux, documents, réponses par gli
 emojis, autocollants personnels, groupes, accusés de lecture, en ligne / vu à) ·
 paramètres de discussion (sourdine, blocage, signalement) · vidéos plein écran
 (publier, likes, commentaires, partage, hashtags, couverture) · signalement et blocage ·
-écran des notifications (cloche dans l'onglet Messages, badge en direct) · thème clair / sombre.
+écran des notifications (cloche dans l'onglet Messages, badge en direct) · appels audio / vidéo (privés) · thème clair / sombre.
 
 ## Pas encore fait
-Appels audio/vidéo ·
+Sonnerie des appels quand l'application est fermée · appels de groupe ·
 clé de publication Play Store.
 
 ## Dépannage

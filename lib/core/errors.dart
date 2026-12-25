@@ -30,6 +30,11 @@ String friendlyError(Object e) {
     }
     return 'Erreur : ${e.message}';
   }
+  if (e is FunctionException) {
+    final d = e.details;
+    if (d is Map && d['error'] is String) return d['error'] as String;
+    return 'Service indisponible. Réessayez plus tard.';
+  }
   if (e is PostgrestException) {
     if (e.code == 'P0001') return e.message;
     if (e.code == '23505') return 'Cet identifiant est déjà utilisé.';

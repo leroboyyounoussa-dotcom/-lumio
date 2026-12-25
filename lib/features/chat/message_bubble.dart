@@ -22,6 +22,8 @@ String messagePreview(Map<String, dynamic> m) {
       return '📄 ${(m['file_name'] as String?) ?? 'Document'}';
     case 'sticker':
       return 'Autocollant';
+    case 'call':
+      return '📞 Appel';
     default:
       return (m['content'] as String?) ?? '';
   }
@@ -67,6 +69,10 @@ class MessageBubble extends StatelessWidget {
         ? Colors.transparent
         : (mine ? cs.primaryContainer : cs.surfaceContainerHighest);
     final fg = mine ? cs.onPrimaryContainer : cs.onSurface;
+
+    if (type == 'call') {
+      return _CallLog(message: message, mine: mine, time: time);
+    }
 
     final bubble = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -547,6 +553,70 @@ class _VoiceBubbleState extends State<VoiceBubble> {
           Text(mmss(shown),
               style: TextStyle(color: widget.color, fontSize: 12)),
         ],
+      ),
+    );
+  }
+}
+
+/// Ligne du journal d'appels, au milieu de la discussion.
+/// Contenu : "audio:missed", "video:ended:125" (type:resultat[:secondes]).
+class _CallLog extends StatelessWidget {
+  final Map<String, dynamic> message;
+  final bool mine; // true = c'est moi qui ai appele
+  final String time;
+  const _CallLog({required this.message, required this.mine, required this.time});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final parts = ((message['content'] as String?) ?? '').split(':');
+    final video = parts.isNotEmpty && parts[0] == 'video';
+    final outcome = parts.length > 1 ? parts[1] : 'ended';
+    final secs = parts.length > 2 ? (int.tryParse(parts[2]) ?? 0) : 0;
+    final label = video ? 'Appel vidéo' : 'Appel vocal';
+    String text;
+    IconData icon;
+    var bad = false;
+    switch (outcome) {
+      case 'missed':
+        text = mine ? '$label sans réponse' : '$label manqué';
+        icon = Icons.call_missed;
+        bad = !mine;
+        break;
+      case 'canceled':
+        text = mine ? '$label annulé' : '$label manqué';
+        icon = Icons.call_missed;
+        bad = !mine;
+        break;
+      case 'declined':
+        text = '$label refusé';
+        icon = Icons.call_end;
+        bad = !mine;
+        break;
+      default:
+        text = '$label · ${mmss(secs)}';
+        icon = video ? Icons.videocam : Icons.call;
+    }
+    final color = bad ? cs.error : cs.onSurfaceVariant;
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 8),
+            Text(text, style: TextStyle(color: color, fontSize: 13.5)),
+            const SizedBox(width: 10),
+            Text(time,
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ],
+        ),
       ),
     );
   }

@@ -9,9 +9,13 @@ import '../../core/push_service.dart';
 import '../../core/session_info.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../calls/call_repository.dart';
+import '../calls/call_screen.dart';
+import '../calls/incoming_call_screen.dart';
 import '../chat/messages_page.dart';
 import '../following/following_page.dart';
 import '../profile/profile_page.dart';
+import '../profile/profile_repository.dart';
 import '../video/home_page.dart';
 import '../video/publish_screen.dart';
 
@@ -23,11 +27,13 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _index = 0;
   bool _publishOpen = false;
   Timer? _heartbeat;
   Timer? _sessionTimer;
+  RealtimeChannel? _callChannel;
+  bool _showingCall = false;
 
   @override
   void initState() {
@@ -35,6 +41,9 @@ class _MainShellState extends State<MainShell> {
     _touch();
     PushService.init();
     SessionInfo.load();
+    WidgetsBinding.instance.addObserver(this);
+    _listenCalls();
+    _checkRinging();
     _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _touch());
     _sessionTimer =
         Timer.periodic(const Duration(minutes: 2), (_) => SessionInfo.load());
@@ -44,7 +53,77 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     _heartbeat?.cancel();
     _sessionTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    final ch = _callChannel;
+    if (ch != null) Supabase.instance.client.removeChannel(ch);
     super.dispose();
+  }
+
+  // --- appels entrants ------------------------------------------------
+
+  void _listenCalls() {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    _callChannel = Supabase.instance.client
+        .channel('calls-in-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'calls',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'callee_id',
+            value: uid,
+          ),
+          callback: (payload) => _showIncoming(payload.newRecord),
+        )
+        .subscribe();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkRinging();
+  }
+
+  Future<void> _checkRinging() async {
+    try {
+      final row = await CallRepository().ringingForMe();
+      if (row != null) _showIncoming(row);
+    } catch (_) {}
+  }
+
+  Future<void> _showIncoming(Map<String, dynamic> call) async {
+    if (_showingCall || !mounted || call['status'] != 'ringing') return;
+    final created = DateTime.tryParse((call['created_at'] as String?) ?? '');
+    if (created == null ||
+        DateTime.now().difference(created.toLocal()).inSeconds.abs() > 90) {
+      return;
+    }
+    _showingCall = true;
+    try {
+      final caller =
+          await ProfileRepository().getProfile(call['caller_id'] as String);
+      if (!mounted) return;
+      final answered = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => IncomingCallScreen(call: call, caller: caller),
+        ),
+      );
+      if (answered == true && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => CallScreen(
+            call: {...call, 'status': 'accepted'},
+            peer: caller,
+            isCaller: false,
+          ),
+        ));
+      }
+    } catch (_) {
+    } finally {
+      _showingCall = false;
+    }
   }
 
   /// Signale que l'utilisateur est en ligne (statut "En ligne" / "Vu à").

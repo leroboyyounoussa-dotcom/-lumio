@@ -14,6 +14,8 @@ import '../../core/widgets.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_widgets.dart';
 import '../profile/user_profile_screen.dart';
+import '../calls/call_repository.dart';
+import '../calls/call_screen.dart';
 import '../safety/report_sheet.dart';
 import 'chat_repository.dart';
 import 'chat_settings_screen.dart';
@@ -48,6 +50,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _focus = FocusNode();
   final _rec = AudioRecorder();
   final _picker = ImagePicker();
+  final _calls = CallRepository();
   late final Stream<List<Map<String, dynamic>>> _messages;
   late final Stream<List<Map<String, dynamic>>> _members;
   Timer? _presenceTimer;
@@ -501,6 +504,23 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _startCall(String kind) async {
+    final other = widget.otherUserId;
+    if (other == null) return;
+    try {
+      await _calls.ensureConfigured();
+      final call = await _calls.start(other, kind);
+      final peer = await _profiles.getProfile(other);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CallScreen(call: call, peer: peer, isCaller: true),
+      ));
+    } catch (e) {
+      if (mounted) showError(context, friendlyError(e));
+    }
+  }
+
   Future<void> _openSettings() async {
     final close = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => ChatSettingsScreen(
@@ -645,6 +665,18 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
         actions: [
+          if (!widget.isGroup && widget.otherUserId != null) ...[
+            IconButton(
+              tooltip: 'Appel vocal',
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () => _startCall('audio'),
+            ),
+            IconButton(
+              tooltip: 'Appel vidéo',
+              icon: const Icon(Icons.videocam_outlined),
+              onPressed: () => _startCall('video'),
+            ),
+          ],
           IconButton(
             tooltip: 'Paramètres',
             icon: const Icon(Icons.more_vert),
