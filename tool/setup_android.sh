@@ -62,6 +62,14 @@ allprojects { proj ->
                 println "reglages Android inchanges pour ${proj.name}: ${t.message}"
             }
         }
+
+        // Aligner Kotlin sur la cible Java 11.
+        proj.tasks.matching {
+            it.name.startsWith('compile') &&
+            it.name.endsWith('Kotlin')
+        }.configureEach { task ->
+            task.kotlinOptions.jvmTarget = '11'
+        }
     }
 }
 GRADLE
