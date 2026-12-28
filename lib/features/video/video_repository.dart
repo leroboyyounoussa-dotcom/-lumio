@@ -4,13 +4,16 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
+import '../../core/media_storage.dart';
 import '../../core/models.dart';
 
 enum FeedKind { forYou, recent, popular, following }
 
 class VideoRepository {
   static const pageSize = 15;
-  static const maxBytes = 50 * 1024 * 1024;
+  /// 90 Mo avec Cloudflare, 50 Mo avec Supabase (offre gratuite).
+  static int get maxMb => MediaStorage.enabled ? 90 : 50;
+  static int get maxBytes => maxMb * 1024 * 1024;
   static const _mimes = {
     'mp4': 'video/mp4',
     'mov': 'video/quicktime',
@@ -121,17 +124,28 @@ class VideoRepository {
       throw const AuthFailure('Format non pris en charge (MP4, MOV ou WebM).');
     }
     if (await file.length() > maxBytes) {
-      throw const AuthFailure('Vidéo trop lourde (50 Mo maximum).');
+      throw AuthFailure('Vidéo trop lourde ($maxMb Mo maximum).');
     }
     final ts = DateTime.now().millisecondsSinceEpoch;
     final ext = file.path.substring(file.path.lastIndexOf('.') + 1).toLowerCase();
-    final videoPath = '$myId/$ts.$ext';
     final coverPath = '$myId/$ts.jpg';
-    final videos = _c.storage.from('videos');
     final covers = _c.storage.from('covers');
 
-    await videos.upload(videoPath, file, fileOptions: FileOptions(contentType: mime));
-    final videoUrl = videos.getPublicUrl(videoPath);
+    // 1) la video : Cloudflare R2 (ou Supabase si desactive)
+    String videoUrl;
+    String? supabasePath;
+    if (MediaStorage.enabled) {
+      videoUrl = await MediaStorage.uploadVideo(
+          file: file, userId: myId, ext: ext, mime: mime);
+    } else {
+      supabasePath = '$myId/$ts.$ext';
+      final videos = _c.storage.from('videos');
+      await videos.upload(supabasePath, file,
+          fileOptions: FileOptions(contentType: mime));
+      videoUrl = videos.getPublicUrl(supabasePath);
+    }
+
+    // 2) la couverture (petite image) et la ligne en base : Supabase
     String? coverUrl;
     try {
       if (coverBytes != null) {
@@ -150,7 +164,11 @@ class VideoRepository {
     } catch (e) {
       // nettoyage des fichiers deja envoyes si l'enregistrement echoue
       try {
-        await videos.remove([videoPath]);
+        if (supabasePath != null) {
+          await _c.storage.from('videos').remove([supabasePath]);
+        } else {
+          await MediaStorage.delete(videoUrl);
+        }
         if (coverBytes != null) await covers.remove([coverPath]);
       } catch (_) {}
       rethrow;
@@ -159,7 +177,11 @@ class VideoRepository {
 
   Future<void> deleteVideo(VideoItem v) async {
     await _c.from('videos').delete().eq('id', v.id);
-    await _removeFile('videos', v.videoUrl);
+    if (MediaStorage.owns(v.videoUrl)) {
+      await MediaStorage.delete(v.videoUrl);
+    } else {
+      await _removeFile('videos', v.videoUrl);
+    }
     if (v.coverUrl != null) await _removeFile('covers', v.coverUrl!);
   }
 

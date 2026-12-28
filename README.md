@@ -11,6 +11,7 @@ fonction de notifications et la signature de l'APK.
 | `supabase/migrations/` | Base de données complète (tables, sécurité, stockage, administration), à exécuter dans l'ordre 01 → 08 |
 | `supabase/functions/send-push/` | Fonction qui envoie les notifications (Firebase) |
 | `supabase/functions/call-token/` | Fonction qui délivre les accès aux appels (LiveKit) |
+| `cloudflare/` | Stockage des vidéos sur Cloudflare R2 — code prêt mais **désactivé** (voir `cloudflare/README.md`) |
 | `tool/` | Réglages de compilation Android + clé de signature `lumio-debug.keystore` |
 | `.github/workflows/` | Compilation automatique de l'APK sur GitHub |
 
@@ -105,8 +106,13 @@ Inscription par code e-mail · connexion / récupération de compte · profils �
 amis · messagerie (texte, photos, vidéos, vocaux, documents, réponses par glissement,
 emojis, autocollants personnels, groupes, accusés de lecture, en ligne / vu à) ·
 paramètres de discussion (sourdine, blocage, signalement) · vidéos plein écran
-(publier, likes, commentaires, partage, hashtags, couverture) · signalement et blocage ·
+(publier avec compression automatique avant envoi, likes, commentaires, partage, hashtags, couverture) · signalement et blocage ·
 écran des notifications (cloche dans l'onglet Messages, badge en direct) · appels audio / vidéo (privés) · thème clair / sombre.
+
+## Vidéos : taille et stockage
+- Les vidéos sont **compressées sur le téléphone** (qualité moyenne, H.264) avant l'envoi ; si la compression échoue, la vidéo d'origine est envoyée.
+- Vidéo d'origine : 300 Mo maximum. Après compression : 50 Mo maximum (limite de l'offre gratuite Supabase).
+- Stockage actuel : Supabase (bucket `videos`). Cloudflare R2 est prévu mais désactivé (il demande une carte bancaire).
 
 ## Pas encore fait
 Sonnerie des appels quand l'application est fermée · appels de groupe ·

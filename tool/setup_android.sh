@@ -17,9 +17,31 @@ cp tool/lumio-debug.keystore "$HOME/.android/debug.keystore"
 mkdir -p "$HOME/.gradle/init.d"
 cat > "$HOME/.gradle/init.d/force-compile-sdk.gradle" <<'GRADLE'
 allprojects { proj ->
+    try {
+        proj.repositories {
+            maven {
+                url 'https://jitpack.io'
+                content { includeGroupByRegex 'com\\.github\\..*' }
+            }
+        }
+    } catch (Throwable t) {
+        println "jitpack non ajoute pour ${proj.name}: ${t.message}"
+    }
     proj.afterEvaluate {
         if (proj.hasProperty('android')) {
             try {
+                // anciens plugins sans "namespace" : on le lit dans leur manifeste
+                def ns = proj.android.hasProperty('namespace') ? proj.android.namespace : 'ok'
+                if (!ns) {
+                    def mf = new File(proj.projectDir, 'src/main/AndroidManifest.xml')
+                    if (mf.exists()) {
+                        def pkg = new XmlSlurper().parse(mf).@package.text()
+                        if (pkg) {
+                            proj.android.namespace = pkg
+                            println "namespace -> ${pkg} pour ${proj.name}"
+                        }
+                    }
+                }
                 def cur = proj.android.compileSdkVersion?.toString() ?: ''
                 def digits = cur.replaceAll('[^0-9]', '')
                 def num = digits ? digits.toInteger() : 0
@@ -28,7 +50,7 @@ allprojects { proj ->
                     println "compileSdk -> 36 pour ${proj.name}"
                 }
             } catch (Throwable t) {
-                println "compileSdk inchange pour ${proj.name}: ${t.message}"
+                println "reglages Android inchanges pour ${proj.name}: ${t.message}"
             }
         }
     }

@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/errors.dart';
 import '../../core/events.dart';
+import '../../core/video_compressor.dart';
 import '../../core/widgets.dart';
 import 'video_repository.dart';
 
@@ -28,6 +29,7 @@ class _PublishScreenState extends State<PublishScreen> {
   int? _durationSec;
   bool _publishing = false;
   bool _picking = false;
+  String _stage = 'Envoi en cours…';
 
   @override
   void dispose() {
@@ -53,12 +55,12 @@ class _PublishScreenState extends State<PublishScreen> {
       }
       final file = File(x.path);
       final size = await file.length();
-      if (size > VideoRepository.maxBytes) {
+      if (size > VideoCompressor.maxSourceBytes) {
         if (mounted) {
           showError(
               context,
               'Vidéo trop lourde (${(size / 1048576).toStringAsFixed(0)} Mo). '
-              'Maximum : 50 Mo. Choisissez une vidéo plus courte.');
+              'Maximum : ${VideoCompressor.maxSourceBytes ~/ 1048576} Mo. Choisissez une vidéo plus courte.');
         }
         return;
       }
@@ -109,10 +111,18 @@ class _PublishScreenState extends State<PublishScreen> {
   Future<void> _publish() async {
     final v = _video;
     if (v == null || _publishing) return;
-    setState(() => _publishing = true);
+    setState(() {
+      _publishing = true;
+      _stage = 'Compression de la vidéo…';
+    });
+    File? compressed;
     try {
+      final original = File(v.path);
+      final toSend = await VideoCompressor.compress(original);
+      if (toSend.path != original.path) compressed = toSend;
+      if (mounted) setState(() => _stage = 'Envoi en cours…');
       await _repo.publish(
-        file: File(v.path),
+        file: toSend,
         description: _desc.text,
         coverBytes: _cover,
         durationSeconds: _durationSec,
@@ -123,6 +133,11 @@ class _PublishScreenState extends State<PublishScreen> {
     } catch (e) {
       if (mounted) showError(context, friendlyError(e));
     } finally {
+      if (compressed != null) {
+        try {
+          await compressed.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _publishing = false);
     }
   }
@@ -160,7 +175,7 @@ class _PublishScreenState extends State<PublishScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             if (c == null) ...[
-              Text('Choisissez une vidéo (90 s et 50 Mo maximum).',
+              Text('Choisissez une vidéo (90 s maximum). Elle est compressée automatiquement avant l'envoi.',
                   style: TextStyle(color: cs.onSurfaceVariant)),
               const SizedBox(height: 16),
               Row(
@@ -263,7 +278,7 @@ class _PublishScreenState extends State<PublishScreen> {
               FilledButton(
                 onPressed: _publishing ? null : _publish,
                 child: _publishing
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           SizedBox(
@@ -271,7 +286,7 @@ class _PublishScreenState extends State<PublishScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2.5)),
                           SizedBox(width: 12),
-                          Text('Envoi en cours…'),
+                          Text(_stage),
                         ],
                       )
                     : const Text('Publier'),

@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/media_storage.dart';
+
 /// Toutes les actions d'administration passent par des fonctions du serveur
 /// qui refusent tout compte non administrateur.
 class AdminRepository {
@@ -55,7 +57,13 @@ class AdminRepository {
 
   /// Nettoyage des fichiers d'une video supprimee (sans bloquer si ca echoue).
   Future<void> removeVideoFiles(String? videoUrl, String? coverUrl) async {
-    if (videoUrl != null) await _removeFile('videos', videoUrl);
+    if (videoUrl != null) {
+      if (MediaStorage.owns(videoUrl)) {
+        await MediaStorage.delete(videoUrl);
+      } else {
+        await _removeFile('videos', videoUrl);
+      }
+    }
     if (coverUrl != null) await _removeFile('covers', coverUrl);
   }
 
