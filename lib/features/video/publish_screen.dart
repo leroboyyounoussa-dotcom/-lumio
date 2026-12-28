@@ -175,7 +175,7 @@ class _PublishScreenState extends State<PublishScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             if (c == null) ...[
-              Text('Choisissez une vidéo (90 s maximum). Elle est compressée automatiquement avant l'envoi.',
+              Text("Choisissez une vidéo (90 s maximum). Elle est compressée automatiquement avant l'envoi.",
                   style: TextStyle(color: cs.onSurfaceVariant)),
               const SizedBox(height: 16),
               Row(
