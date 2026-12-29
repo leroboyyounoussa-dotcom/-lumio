@@ -71,9 +71,12 @@ allprojects { proj ->
             task.targetCompatibility = '17'
         }
 
-        proj.tasks.matching {
+                proj.tasks.matching {
             it.name.startsWith('compile') &&
             it.name.endsWith('Kotlin')
         }.configureEach { task ->
             task.kotlinOptions.jvmTarget = '17'
         }
+    }
+}
+GRADLE
