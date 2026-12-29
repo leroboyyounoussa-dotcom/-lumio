@@ -63,7 +63,14 @@ allprojects { proj ->
             }
         }
 
-                // Aligner Java et Kotlin sur la cible JVM 17.
+                        // Aligner les options Android Java et Kotlin sur JVM 17.
+        if (proj.hasProperty('android')) {
+            proj.android.compileOptions {
+                sourceCompatibility JavaVersion.VERSION_17
+                targetCompatibility JavaVersion.VERSION_17
+            }
+        }
+
         proj.tasks.withType(
             org.gradle.api.tasks.compile.JavaCompile
         ).configureEach { task ->
@@ -71,7 +78,7 @@ allprojects { proj ->
             task.targetCompatibility = '17'
         }
 
-                proj.tasks.matching {
+        proj.tasks.matching {
             it.name.startsWith('compile') &&
             it.name.endsWith('Kotlin')
         }.configureEach { task ->
