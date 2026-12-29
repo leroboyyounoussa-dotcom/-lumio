@@ -22,6 +22,23 @@ for name in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
     orig = s
     if name.endswith('.kts'):
         s = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', s)
+        s = re.sub(
+            r'(sourceCompatibility\s*=\s*)[^\n]+',
+            r'\1JavaVersion.VERSION_17',
+            s)
+        s = re.sub(
+            r'(targetCompatibility\s*=\s*)[^\n]+',
+            r'\1JavaVersion.VERSION_17',
+            s)
+        s = re.sub(
+            r'(jvmTarget\s*=\s*)[^\n]+',
+            r'\1JavaVersion.VERSION_17.toString()',
+            s)
+        if 'compileOptions {' not in s:
+            s = re.sub(
+                r'(android\s*\{)',
+                r'\1\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }',
+                s, count=1)
         if 'proguard-rules.pro' not in s:
             s = re.sub(
                 r'(signingConfig\s*=\s*signingConfigs\.getByName\("debug"\))',
@@ -29,6 +46,23 @@ for name in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
                 s, count=1)
     else:
         s = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', s)
+        s = re.sub(
+            r'(sourceCompatibility\s*(?:=|\b)\s*)[^\n]+',
+            r'\1JavaVersion.VERSION_17',
+            s)
+        s = re.sub(
+            r'(targetCompatibility\s*(?:=|\b)\s*)[^\n]+',
+            r'\1JavaVersion.VERSION_17',
+            s)
+        s = re.sub(
+            r'(jvmTarget\s*(?:=|\b)\s*)[^\n]+',
+            r"\1'17'",
+            s)
+        if 'compileOptions {' not in s:
+            s = re.sub(
+                r'(android\s*\{)',
+                r'\1\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }',
+                s, count=1)
         if 'proguard-rules.pro' not in s:
             s = re.sub(
                 r'(signingConfig\s+signingConfigs\.debug)',

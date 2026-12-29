@@ -58,6 +58,12 @@ allprojects { proj ->
                     proj.android.compileSdkVersion(36)
                     println "compileSdk -> 36 pour ${proj.name}"
                 }
+
+                proj.android.compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_17
+                    targetCompatibility JavaVersion.VERSION_17
+                }
+                println "jvmTarget -> 17 pour ${proj.name}"
             } catch (Throwable t) {
                 println "reglages Android inchanges pour ${proj.name}: ${t.message}"
             }
