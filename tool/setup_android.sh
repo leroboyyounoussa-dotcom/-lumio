@@ -63,12 +63,12 @@ allprojects { proj ->
             }
         }
 
-        // Aligner Kotlin sur la cible Java 11.
+        // Aligner Kotlin sur la cible Java 17.
         proj.tasks.matching {
             it.name.startsWith('compile') &&
             it.name.endsWith('Kotlin')
         }.configureEach { task ->
-            task.kotlinOptions.jvmTarget = '11'
+            task.kotlinOptions.jvmTarget = '17'
         }
     }
 }
