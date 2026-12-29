@@ -63,13 +63,17 @@ allprojects { proj ->
             }
         }
 
-        // Aligner Kotlin sur la cible Java 17.
+                // Aligner Java et Kotlin sur la cible JVM 17.
+        proj.tasks.withType(
+            org.gradle.api.tasks.compile.JavaCompile
+        ).configureEach { task ->
+            task.sourceCompatibility = '17'
+            task.targetCompatibility = '17'
+        }
+
         proj.tasks.matching {
             it.name.startsWith('compile') &&
             it.name.endsWith('Kotlin')
         }.configureEach { task ->
             task.kotlinOptions.jvmTarget = '17'
         }
-    }
-}
-GRADLE
